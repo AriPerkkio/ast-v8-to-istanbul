@@ -72,6 +72,28 @@ test("ignore start stop", async ({ actual, __fixture }) => {
   `);
 });
 
+test("ignore next lines", async ({ actual, __fixture }) => {
+  expect(actual).toMatchInlineSnapshot(`
+    {
+      "branches": "2/4 (50%)",
+      "functions": "1/1 (100%)",
+      "lines": "5/6 (83.33%)",
+      "statements": "5/6 (83.33%)",
+    }
+  `);
+
+  expect({ code: __fixture.sources, lines: actual.getLineCoverage() }).toMatchInlineSnapshot(`
+        [
+          "  const out: string[] = [];",
+          "  if (options.enabled) {",
+          "  if (options.enabled) {",
+          "    out.push("uncovered");",
+          "  return out;",
+          "run({ enabled: false });",
+        ]
+      `);
+});
+
 describe("class methods", () => {
   test.override({ ignoreClassMethods: ["excluded"] });
 

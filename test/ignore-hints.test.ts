@@ -114,6 +114,60 @@ export function hello5(): string {
     ]);
   });
 
+  test("ignore next lines", () => {
+    const code = `\
+export function hello(condition: boolean) {
+  const out: string[] = [];
+
+  if (condition) {
+    /* ${tool} ignore next 2 */
+    out.push("a");
+    out.push("b");
+    out.push("c");
+  }
+
+  // ${tool} ignore next 1
+  out.push("d");
+  out.push("e");
+}
+`.replaceAll("\n", EOL);
+
+    expect([...getIgnoredLines(code)]).toStrictEqual([5, 6, 7, 11, 12]);
+  });
+
+  test("ignore next without count is not line based", () => {
+    const code = `\
+/* ${tool} ignore next */
+export function hello() {}
+/* ${tool} ignore next -- @preserve */
+export function hello2() {}
+`.replaceAll("\n", EOL);
+
+    expect([...getIgnoredLines(code)]).toStrictEqual([]);
+  });
+
+  test("ignore next lines inside ignore start and stop", () => {
+    const code = `\
+/* ${tool} ignore start */
+export function hello() {}
+/* ${tool} ignore next 1 */
+export function hello2() {}
+/* ${tool} ignore stop */
+export function hello3() {}
+`.replaceAll("\n", EOL);
+
+    expect([...getIgnoredLines(code)]).toStrictEqual([1, 2, 3, 4, 5]);
+  });
+
+  test("ignore next lines does not exceed end of file", () => {
+    const code = `\
+export function hello() {}
+/* ${tool} ignore next 100 */
+export function hello2() {}`.replaceAll("\n", EOL);
+
+    expect([...getIgnoredLines(code)]).toStrictEqual([2, 3]);
+  });
+
   test("bails out early if no ignore hints are found", () => {
     const code = `\
 export function hello1(): string {

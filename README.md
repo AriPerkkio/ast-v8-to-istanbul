@@ -86,7 +86,7 @@ In addition to `istanbul` keyword, you can use `v8`, `c8` and `node:coverage`:
 - `/* c8 ignore file */`
 - `/* node:coverage ignore next */`
 
-Also `start` and `stop` ignore hints from original [`v8-to-istanbul`](https://www.npmjs.com/package/v8-to-istanbul) are supported.
+Also `start`, `stop` and `next <count>` ignore hints from original [`v8-to-istanbul`](https://www.npmjs.com/package/v8-to-istanbul) are supported.
 These ignore hints are checked from the original sources instead of transpiled code.
 
 > * `/* v8 ignore start */`: start ignoring lines
@@ -95,6 +95,7 @@ These ignore hints are checked from the original sources instead of transpiled c
 > * `<!-- /* v8 ignore stop */ -->`: stop ignoring lines
 > * `anything /* v8 ignore start */ anything`: start ignoring lines
 > * `anything /* v8 ignore stop */ anything`: stop ignoring lines
+> * `/* v8 ignore next 3 */`: ignore the line of the hint and 3 lines after it
 
 #### Class methods
 

@@ -40,10 +40,10 @@ e2e("vitest-cli-api-bundled.js", async ({ fixture, annotate }) => {
   const fileCoverage = getFileCoverage(result);
   expect(fileCoverage).toMatchInlineSnapshot(`
     {
-      "branches": "0/4128 (0%)",
+      "branches": "0/4126 (0%)",
       "functions": "0/1011 (0%)",
-      "lines": "0/5842 (0%)",
-      "statements": "0/6147 (0%)",
+      "lines": "0/5840 (0%)",
+      "statements": "0/6145 (0%)",
     }
   `);
 });
