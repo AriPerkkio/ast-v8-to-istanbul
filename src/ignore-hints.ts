@@ -11,7 +11,8 @@ const IGNORE_PATTERN =
 const IGNORE_CANDIDATE_PATTERN =
   /(?:istanbul|[cv]8|node:coverage)\s+ignore\s+(if|else|next|file)(?=\W|$)/;
 
-const IGNORE_LINES_PATTERN = /\s*(?:istanbul|[cv]8|node:coverage)\s+ignore\s+(start|stop)(?=\W|$)/;
+const IGNORE_LINES_PATTERN =
+  /\s*(?:istanbul|[cv]8|node:coverage)\s+ignore\s+(start|stop|next\s+(\d+))(?=\W|$)/;
 
 const EOL_PATTERN = /\r?\n/g;
 
@@ -79,15 +80,17 @@ export function getIgnoreHints(code: string): IgnoreHint[] {
 }
 
 /**
- * Parse ignore start/stop hints from **text file** based on regular expressions
+ * Parse ignore start/stop and `next <count>` hints from **text file** based on regular expressions
  * - Does not understand what a comment is in Javascript (or JSX, Vue, Svelte)
  * - Parses source code (JS, TS, Vue, Svelte, anything) based on text search by
  *   matching for `/* <name> ignore start *\/` pattern - not by looking for real comments
+ * - `ignore next <count>` ignores the line of the hint and `<count>` lines after it
  *
  * ```js
  * /* v8 ignore start *\/
  * <!-- /* v8 ignore start *\/ -->
  * <SomeFrameworkComment content="/* v8 ignore start *\/">
+ * /* v8 ignore next 3 *\/
  * ```
  */
 export function getIgnoredLines(text?: string): Set<number> {
@@ -96,6 +99,7 @@ export function getIgnoredLines(text?: string): Set<number> {
   }
 
   const ranges: { start: number; stop: number }[] = [];
+  const nextRanges: { start: number; stop: number }[] = [];
   let lineNumber = 0;
 
   for (const line of text.split(EOL_PATTERN)) {
@@ -103,7 +107,13 @@ export function getIgnoredLines(text?: string): Set<number> {
 
     const match = line.match(IGNORE_LINES_PATTERN);
     if (match) {
-      const type = match[1];
+      const [, type, count] = match;
+
+      // Kept separate from start/stop ranges so that "ignore stop" pairs only with "ignore start"
+      if (count !== undefined) {
+        nextRanges.push({ start: lineNumber, stop: lineNumber + Number(count) });
+        continue;
+      }
 
       if (type === "stop") {
         const previous = ranges.at(-1);
@@ -122,7 +132,7 @@ export function getIgnoredLines(text?: string): Set<number> {
 
   const ignoredLines = new Set<number>();
 
-  for (const range of ranges) {
+  for (const range of [...ranges, ...nextRanges]) {
     for (let line = range.start; line <= range.stop; line++) {
       ignoredLines.add(line);
 
