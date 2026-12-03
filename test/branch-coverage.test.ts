@@ -70,3 +70,7 @@ test("assignment-pattern", async ({ actual, expected }) => {
 
   assertCoverage(actual, expected);
 });
+
+test("optional call", ({ actual }) => {
+  expect(Object.values(actual.b)).toEqual([[1, 1]]);
+});
