@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
   allGeneratedPositionsFor,
+  decodedMappings,
   LEAST_UPPER_BOUND,
   originalPositionFor,
   type TraceMap,
@@ -110,6 +111,11 @@ export class Locator {
       }
     }
 
+    const column = endWithinSegment(this.#map, this.offsetToNeedle(node.end), loc.start, loc.end);
+    if (column !== undefined) {
+      loc.end = { ...loc.end, column };
+    }
+
     const filename = loc.start.filename;
     let ignoredLines = this.#ignoredLines.get(filename);
 
@@ -169,6 +175,69 @@ function getPosition(needle: Needle, map: TraceMap) {
     column: position.column,
     filename: position.source,
   };
+}
+
+/**
+ * Source maps that map only the start of each token, e.g. OXC's, make the end above point to the
+ * start of the next mapped token, e.g. `b) && ` of `(a || b) && c`.
+ * When the generated end is inside a segment whose code is unchanged, map it by its offset within that segment.
+ * Code is unchanged when the next segment on the same line has the same source and original line, and
+ * the generated distance between the segments equals the original distance.
+ * The end is never moved after the end resolved above.
+ */
+function endWithinSegment(
+  map: TraceMap,
+  generatedEnd: Needle,
+  start: { line: number; column: number; filename: string },
+  end: { line: number; column: number; filename: string },
+) {
+  if (generatedEnd.column === 0) return;
+
+  const segments = decodedMappings(map)[generatedEnd.line - 1];
+  if (!segments) return;
+
+  // the segment of the last character
+  let index = -1;
+  let low = 0;
+  let high = segments.length - 1;
+
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+
+    if (segments[middle][0] < generatedEnd.column) {
+      index = middle;
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+
+  const segment = segments[index];
+  const next = segments[index + 1];
+
+  if (!segment || segment.length === 1 || !next || next.length === 1) return;
+
+  const [generatedColumn, sourceIndex, originalLine, originalColumn] = segment;
+
+  if (
+    next[1] !== sourceIndex ||
+    next[2] !== originalLine ||
+    next[0] - generatedColumn !== next[3] - originalColumn
+  ) {
+    return;
+  }
+
+  if (originalLine + 1 !== end.line || map.resolvedSources[sourceIndex] !== end.filename) return;
+
+  const column = originalColumn + generatedEnd.column - generatedColumn;
+  if (column >= end.column) return;
+
+  // the code was reordered, e.g. the end is in code that was moved before the start
+  if (start.filename === end.filename && start.line === end.line && column <= start.column) {
+    return;
+  }
+
+  return column;
 }
 
 export function createEmptySourceMap(filename: string, code: string): DecodedSourceMap {

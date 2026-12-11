@@ -4,6 +4,10 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@vitest/coverage-istanbul@5.0.0"
   - "@vitest/coverage-v8@5.0.0"
+  - "@vitest/istanbul-lib-coverage@2.1.2"
+  - "@vitest/istanbul-lib-instrument@2.1.2"
+  - "@vitest/istanbul-lib-report@2.1.2"
+  - "@vitest/istanbul-lib-source-maps@2.1.2"
   - "@vitest/mocker@5.0.0"
   - "@vitest/spy@5.0.0"
   - vitest@5.0.0
