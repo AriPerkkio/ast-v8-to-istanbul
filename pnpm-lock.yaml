@@ -204,17 +204,17 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
       '@vitest/istanbul-lib-coverage':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: link:../istanbuljs/packages/istanbul-lib-coverage
+        version: link:../istanbuljs/packages/istanbul-lib-coverage
       '@vitest/istanbul-lib-instrument':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: link:../istanbuljs/packages/istanbul-lib-instrument
+        version: link:../istanbuljs/packages/istanbul-lib-instrument
       '@vitest/istanbul-lib-report':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: link:../istanbuljs/packages/istanbul-lib-report
+        version: link:../istanbuljs/packages/istanbul-lib-report
       '@vitest/istanbul-lib-source-maps':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: link:../istanbuljs/packages/istanbul-lib-source-maps
+        version: link:../istanbuljs/packages/istanbul-lib-source-maps
       acorn:
         specifier: ^8.19.2
         version: 8.19.2
