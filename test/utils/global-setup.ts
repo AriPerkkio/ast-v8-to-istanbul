@@ -13,6 +13,9 @@ import { toVisualizer } from "./source-map-visualizer";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const excludes = ["e2e"];
 
+/** Fixtures that report optional chains as branches, see `reportOptionalChain` of `test` */
+export const optionalChainFixtures = ["optional-call", "optional-chain", "optional-chain-syntax"];
+
 export async function setup(project: TestProject) {
   const fixtures = await readdir(`${root}/fixtures`);
 
@@ -52,6 +55,7 @@ export async function setup(project: TestProject) {
       esModules: true,
       coverageVariable: `__istanbul_coverage_${directory}__`,
       ignoreClassMethods: ["excluded"],
+      reportOptionalChain: optionalChainFixtures.includes(directory),
     });
     const instrumented = instrumenter.instrumentSync(
       code,

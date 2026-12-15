@@ -2,12 +2,10 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Needle, type TraceMap } from "@jridgewell/trace-mapping";
 import {
+  type BranchType,
   type CoverageMapData as IstanbulCoverageMapData,
   type FileCoverageData,
 } from "@vitest/istanbul-lib-coverage";
-
-// https://github.com/istanbuljs/istanbuljs/blob/main/docs/raw-output.md#branch-types
-export type Branch = "if" | "binary-expr" | "cond-expr" | "switch" | "default-arg";
 
 export type CoverageMapData = IstanbulCoverageMapData & {
   [key: string]: FileCoverageData;
@@ -138,7 +136,7 @@ export function addStatement(options: {
 export function addBranch(options: {
   coverageMapData: CoverageMapData;
   filename: string;
-  type: Branch;
+  type: BranchType;
   loc: { start: Needle; end: Needle };
   locations: { start: Partial<Needle>; end: Partial<Needle> }[];
   covered?: number[];

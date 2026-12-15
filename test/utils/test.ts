@@ -13,6 +13,8 @@ export const test = base.extend<{
   actual: FileCoverage;
   expected: FileCoverage;
   ignoreClassMethods: string[];
+  /** Must match the instrumenter's option of the fixture, see `optionalChainFixtures` of global setup */
+  reportOptionalChain: boolean;
   debug: undefined;
 
   /**  @internal */
@@ -21,6 +23,7 @@ export const test = base.extend<{
   __fixture: { name: string } & Awaited<ReturnType<typeof readFixture>>;
 }>({
   ignoreClassMethods: [],
+  reportOptionalChain: false,
 
   actual: async ({ __coverageMaps }, use) => {
     const coverageMap = __coverageMaps.v8;
@@ -55,7 +58,7 @@ export const test = base.extend<{
     return use({ name, ...(await readFixture(name)) });
   },
 
-  __coverageMaps: async ({ __fixture, ignoreClassMethods }, use) => {
+  __coverageMaps: async ({ __fixture, ignoreClassMethods, reportOptionalChain }, use) => {
     const data = await convert({
       ast: parse(__fixture.transpiled),
       code: __fixture.transpiled,
@@ -63,6 +66,7 @@ export const test = base.extend<{
       coverage: __fixture.coverage[0],
       sourceMap: __fixture.sourceMap,
       ignoreClassMethods,
+      reportOptionalChain,
     });
 
     const sourceMapStore = libSourceMaps.createSourceMapStore();

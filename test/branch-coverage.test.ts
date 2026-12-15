@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { describe, expect } from "vitest";
 
 import { assertCoverage, test } from "./utils";
 
@@ -80,6 +80,48 @@ test("assignment-pattern", async ({ actual, expected }) => {
       "statements": "6/11 (54.54%)",
     }
   `);
+
+  assertCoverage(actual, expected);
+});
+
+describe("optional chain", () => {
+  test.override({ reportOptionalChain: true });
+
+  test("optional call", ({ actual, expected }) => {
+    expect(Object.values(actual.b)).toEqual([[1, 1]]);
+
+    assertCoverage(actual, expected);
+  });
+
+  test("optional-chain", async ({ actual, expected }) => {
+    expect(actual).toMatchInlineSnapshot(`
+      {
+        "branches": "30/38 (78.94%)",
+        "functions": "15/17 (88.23%)",
+        "lines": "35/36 (97.22%)",
+        "statements": "36/37 (97.29%)",
+      }
+    `);
+
+    assertCoverage(actual, expected);
+  });
+
+  test("optional-chain-syntax", async ({ actual, expected }) => {
+    expect(actual).toMatchInlineSnapshot(`
+      {
+        "branches": "20/22 (90.9%)",
+        "functions": "7/7 (100%)",
+        "lines": "16/16 (100%)",
+        "statements": "16/16 (100%)",
+      }
+    `);
+
+    assertCoverage(actual, expected);
+  });
+});
+
+test("optional-chain-disabled", async ({ actual, expected }) => {
+  expect(Object.values(actual.branchMap)).toEqual([]);
 
   assertCoverage(actual, expected);
 });

@@ -31,7 +31,10 @@ import type {
   ConditionalExpression,
   LogicalExpression,
   AssignmentPattern,
+  SimpleCallExpression,
+  ChainExpression,
   FunctionExpression,
+  MemberExpression,
   ClassBody,
   BlockStatement,
   SwitchCase,
@@ -92,7 +95,18 @@ interface Visitors {
   ) => void;
   onLogicalExpression: (node: LogicalExpression, branches: (Node | null | undefined)[]) => void;
   onAssignmentPattern: (node: AssignmentPattern) => void;
+  onOptionalChain: (node: ChainExpression | BabelOptionalLink, links: OptionalLink[]) => void;
 }
+
+/** An optional link of an optional chain, e.g. `a?.b`, `a?.[b]` or `a?.()` */
+export type OptionalLink = MemberExpression | SimpleCallExpression;
+
+/** Babel's AST has no `ChainExpression`. Each link of a chain is an optional member or call instead. */
+type BabelOptionalLink = (
+  | (Omit<MemberExpression, "type"> & { type: "OptionalMemberExpression" })
+  | (Omit<SimpleCallExpression, "type"> & { type: "OptionalCallExpression" })
+) & { extra?: { parenthesized?: boolean } };
+
 export type FunctionNodes = Parameters<
   Visitors[
     | "onArrowFunctionExpression"
@@ -116,7 +130,7 @@ export function getWalker() {
     visitors: Visitors,
   ) {
     return walkAst(ast as Node, {
-      enter(node) {
+      enter(node, parent, key) {
         if (nextIgnore !== false) {
           return;
         }
@@ -339,6 +353,27 @@ export function getWalker() {
           case "AssignmentPattern": {
             return visitors.onAssignmentPattern(node);
           }
+          case "ChainExpression": {
+            return visitors.onOptionalChain(node, getOptionalLinks(node.expression));
+          }
+
+          // @ts-expect-error -- Babel AST
+          case "OptionalMemberExpression":
+          // @ts-expect-error -- Babel AST
+          case "OptionalCallExpression": {
+            const link = node as unknown as BabelOptionalLink;
+
+            // Only the outermost link of a chain is visited, unless parentheses end the chain, e.g. `(a?.b)?.c`
+            if (
+              isBabelOptionalLink(parent) &&
+              (key === "object" || key === "callee") &&
+              !link.extra?.parenthesized
+            ) {
+              return;
+            }
+
+            return visitors.onOptionalChain(link, getOptionalLinks(link));
+          }
 
           // @ts-expect-error -- Babel AST
           case "ClassMethod": {
@@ -373,6 +408,41 @@ export function getWalker() {
   }
 
   return { walk, onIgnore };
+}
+
+/** Optional links of a chain, from the outermost to the innermost */
+function getOptionalLinks(expression: Node | BabelOptionalLink): OptionalLink[] {
+  const links: OptionalLink[] = [];
+  let node = expression as Node & { extra?: BabelOptionalLink["extra"] };
+
+  while (true) {
+    const type = node.type as string;
+    const isCall = type === "CallExpression" || type === "OptionalCallExpression";
+    const isMember = type === "MemberExpression" || type === "OptionalMemberExpression";
+
+    // Parenthesized and nested chains end the chain, e.g. `(a?.b)?.c` is two chains
+    if (!isCall && !isMember) {
+      return links;
+    }
+
+    const link = node as OptionalLink;
+
+    if (link.optional) {
+      links.push(link);
+    }
+
+    node = isCall ? (link as SimpleCallExpression).callee : (link as MemberExpression).object;
+
+    // Babel marks parenthesized links instead of wrapping them
+    if (node.extra?.parenthesized) {
+      return links;
+    }
+  }
+}
+
+function isBabelOptionalLink(node: unknown): node is BabelOptionalLink {
+  const type = (node as { type?: string } | null)?.type;
+  return type === "OptionalMemberExpression" || type === "OptionalCallExpression";
 }
 
 const skippedNodes = new WeakSet<Node | BabelNode>();
