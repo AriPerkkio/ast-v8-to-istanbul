@@ -25,11 +25,25 @@ type TestCase = {
     lines: { [key: string]: number };
     statements: { [key: string]: number };
     functions: { [key: string]: number };
-    brances: { [key: string]: number };
+    branches: { [key: string]: number };
   }[];
   instrumentOpts?: {
     ignoreClassMethods?: string[];
   };
+};
+
+// V8 reports no block coverage for default values of parameters, so used and unused defaults
+// look identical. Only "nothing specified" passes, as there every default value is used.
+const DEFAULT_ARGS_LIMITATION =
+  "V8 does not report uncovered AssignmentPattern: https://github.com/nodejs/node/issues/57435";
+
+/**
+ * Test cases that cannot pass due to known V8 limitations, see "Limitations" in README.md.
+ * Keyed by `<suite> > <case> > <test>`.
+ */
+const V8_LIMITATIONS: Record<string, string> = {
+  "default-args.yaml > ES6 default arguments > everything specified": DEFAULT_ARGS_LIMITATION,
+  "default-args.yaml > ES6 default arguments > 2 of 4 specified": DEFAULT_ARGS_LIMITATION,
 };
 
 const directory = resolve(import.meta.dirname, "./istanbul-references");
@@ -58,9 +72,14 @@ const suites = await Promise.all(
     }),
 );
 
-describe.each(suites)("$suite", async ({ tests }) => {
+describe.each(suites)("$suite", async ({ suite, tests }) => {
   describe.each(tests)("$name", (t) => {
-    test.for(t.tests)("$name", async (testCase) => {
+    test.for(t.tests)("$name", async (testCase, ctx) => {
+      const limitation = V8_LIMITATIONS[`${suite} > ${t.name} > ${testCase.name}`];
+      if (limitation) {
+        ctx.skip(limitation);
+      }
+
       const { filename, args, out, ...expected } = testCase;
       const fullname = normalize(`${directory}/${filename}`);
 
@@ -105,8 +124,8 @@ describe.each(suites)("$suite", async ({ tests }) => {
       if (expected.functions) {
         expect.soft(fileCoverage.f, message).toEqual(expected.functions);
       }
-      if (expected.brances) {
-        expect.soft(fileCoverage.b, message).toEqual(expected.brances);
+      if (expected.branches) {
+        expect.soft(fileCoverage.b, message).toEqual(expected.branches);
       }
       if (expected.lines) {
         expect.soft(fileCoverage.getLineCoverage(), message).toEqual(expected.lines);

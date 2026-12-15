@@ -14,7 +14,7 @@ AST-aware [`v8-to-istanbul`](https://www.npmjs.com/package/v8-to-istanbul).
 
 Unopinionated - _bring-your-own_ AST parser and source maps.
 
-Passes all 195 tests<sup>[*](#istanbul-compatibility)</sup> of [`istanbul-lib-instrument`](https://github.com/istanbuljs/istanbuljs/tree/main/packages/istanbul-lib-instrument/test/specs). ✅
+Passes 193 of 195 tests<sup>[*](#istanbul-compatibility)</sup> of [`istanbul-lib-instrument`](https://github.com/istanbuljs/istanbuljs/tree/main/packages/istanbul-lib-instrument/test/specs). ✅
 
 Test cases run against:
 - `vite/parseAst` ✅
@@ -229,7 +229,7 @@ Source maps are optional and supported by various ways:
 
 ## Istanbul Compatibility
 
-This project tests itself against test cases of `istanbul-lib-instrument` and verifies coverage maps are 100% identical. Some cases, like [deprecated `with()` statement](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/with) and edge cases of strict mode are skipped, as all tests are run in strict mode.
+This project tests itself against test cases of `istanbul-lib-instrument` and verifies coverage maps are 100% identical. Some cases, like [deprecated `with()` statement](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/with) and edge cases of strict mode are skipped, as all tests are run in strict mode. Two default argument cases are skipped due to a [V8 limitation](#limitations).
 
 100% istanbul compatibility guarantees that coverage reports between V8 and Istanbul can be merged together.
 
