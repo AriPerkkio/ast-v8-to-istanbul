@@ -25,6 +25,7 @@ export class CoverageMapper<T = Node> {
     private ranges: Normalized,
     private wrapperLength: number,
     private directory: string,
+    private hasSourceMap: boolean,
     private onIgnoreNode: ReturnType<typeof getWalker>["onIgnore"],
     private ignoreNode?: Options<T>["ignoreNode"],
     private ignoreSourceCode?: Options<T>["ignoreSourceCode"],
@@ -37,11 +38,11 @@ export class CoverageMapper<T = Node> {
     const filename = fileURLToPath(options.coverage.url);
     const directory = dirname(filename);
 
-    const map = new TraceMap(
+    const sourceMap =
       (options.sourceMap as typeof options.sourceMap & { version: 3 }) ||
-        (await getInlineSourceMap(filename, options.code)) ||
-        createEmptySourceMap(filename, options.code),
-    );
+      (await getInlineSourceMap(filename, options.code));
+
+    const map = new TraceMap(sourceMap || createEmptySourceMap(filename, options.code));
 
     return new CoverageMapper<T>(
       new Locator(options.code, map, directory),
@@ -49,6 +50,7 @@ export class CoverageMapper<T = Node> {
       normalize(options.coverage),
       options.wrapperLength || 0,
       directory,
+      Boolean(sourceMap),
       onIgnoreNode,
       options.ignoreNode,
       options.ignoreSourceCode,
@@ -172,7 +174,10 @@ export class CoverageMapper<T = Node> {
           },
           this.ranges,
         );
-        const previous = covered.at(-1) || 0;
+
+        // Implicit else is taken whenever the consequent is not, even when consequent is ignored
+        const previous =
+          node.type === "IfStatement" ? this.#getBranchCount(node.consequent) : covered.at(-1) || 0;
         covered.push(count - previous);
 
         continue;
@@ -183,26 +188,23 @@ export class CoverageMapper<T = Node> {
         locations.push(location);
       }
 
-      const bias = branch.type === "BlockStatement" ? 1 : 0;
-
-      covered.push(
-        getCount(
-          {
-            startOffset: branch.start + bias + this.wrapperLength,
-            endOffset: branch.end - bias + this.wrapperLength,
-          },
-          this.ranges,
-        ),
-      );
+      covered.push(this.#getBranchCount(branch));
     }
 
-    if (type === "if") {
+    // Istanbul uses the whole if-statement as location of the consequent. Not when it's ignored.
+    if (type === "if" && node.type === "IfStatement" && branches[0] === node.consequent) {
       if (locations.length > 0) {
         locations[0] = loc;
       }
     }
 
     if (locations.length === 0) {
+      return;
+    }
+
+    // Istanbul's source map remapping keeps implicit else only when it follows a mapped location.
+    // When consequent is ignored, implicit else is the only location and the branch is dropped.
+    if (this.hasSourceMap && locations.every((location) => location.start.line === undefined)) {
       return;
     }
 
@@ -233,6 +235,18 @@ export class CoverageMapper<T = Node> {
   generate(): CoverageMapData {
     this.locator.reset();
     return this.coverageMapData;
+  }
+
+  #getBranchCount(branch: Node) {
+    const bias = branch.type === "BlockStatement" ? 1 : 0;
+
+    return getCount(
+      {
+        startOffset: branch.start + bias + this.wrapperLength,
+        endOffset: branch.end - bias + this.wrapperLength,
+      },
+      this.ranges,
+    );
   }
 
   #getSourceFilename(position: {

@@ -258,9 +258,12 @@ export function getWalker() {
               branches.push(node.consequent);
             }
 
-            if (hint === "else" && node.alternate) {
-              setSkipped(node.alternate);
-            } else if (hint !== "if" && hint !== "else") {
+            if (hint === "else") {
+              if (node.alternate) {
+                setSkipped(node.alternate);
+              }
+            } else {
+              // Implicit else is reported as "null" branch
               branches.push(node.alternate);
             }
 
@@ -313,12 +316,18 @@ export function getWalker() {
 
               if (child.type === "LogicalExpression") {
                 setSkipped(child);
-
-                if (getIgnoreHint(child) !== "next") {
-                  visit(child.left);
-                  return visit(child.right);
-                }
               }
+
+              // Ignored leaves, and nested logical expressions, are left out of the branch
+              if (getIgnoreHint(child) === "next") {
+                return;
+              }
+
+              if (child.type === "LogicalExpression") {
+                visit(child.left);
+                return visit(child.right);
+              }
+
               branches.push(child);
             }
 
