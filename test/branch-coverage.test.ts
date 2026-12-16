@@ -15,6 +15,19 @@ test("if-statement", async ({ actual, expected }) => {
   assertCoverage(actual, expected);
 });
 
+test("if-statement-empty-arms", async ({ actual, expected }) => {
+  expect(actual).toMatchInlineSnapshot(`
+    {
+      "branches": "8/8 (100%)",
+      "functions": "6/6 (100%)",
+      "lines": "22/22 (100%)",
+      "statements": "22/22 (100%)",
+    }
+  `);
+
+  assertCoverage(actual, expected);
+});
+
 test("conditional expression", async ({ actual, expected }) => {
   expect(actual).toMatchInlineSnapshot(`
     {

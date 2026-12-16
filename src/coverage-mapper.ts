@@ -1,9 +1,9 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TraceMap } from "@jridgewell/trace-mapping";
-import { type Node } from "estree";
+import { type IfStatement, type Node } from "estree";
 
-import { type FunctionNodes, getFunctionName, type getWalker } from "./ast";
+import { type FunctionNodes, getFunctionName, type getWalker, isSyntheticBlock } from "./ast";
 import {
   addBranch,
   addFunction,
@@ -167,18 +167,18 @@ export class CoverageMapper<T = Node> {
           end: { line: undefined, column: undefined },
         });
 
-        const count = getCount(
-          {
-            startOffset: node.start + this.wrapperLength,
-            endOffset: node.end + this.wrapperLength,
-          },
-          this.ranges,
-        );
-
-        // Implicit else is taken whenever the consequent is not, even when consequent is ignored
-        const previous =
-          node.type === "IfStatement" ? this.#getBranchCount(node.consequent) : covered.at(-1) || 0;
-        covered.push(count - previous);
+        if (node.type === "IfStatement") {
+          covered.push(this.#getElseCount(node));
+        } else {
+          const count = getCount(
+            {
+              startOffset: node.start + this.wrapperLength,
+              endOffset: node.end + this.wrapperLength,
+            },
+            this.ranges,
+          );
+          covered.push(count - (covered.at(-1) || 0));
+        }
 
         continue;
       }
@@ -186,6 +186,12 @@ export class CoverageMapper<T = Node> {
       const location = this.locator.getLoc(branch);
       if (location !== null) {
         locations.push(location);
+      }
+
+      // V8 has no counter for empty `else ;`. Its offset falls in the range of the preceding code.
+      if (node.type === "IfStatement" && branch === node.alternate && isEmptyArm(branch)) {
+        covered.push(this.#getElseCount(node));
+        continue;
       }
 
       covered.push(this.#getBranchCount(branch));
@@ -237,8 +243,22 @@ export class CoverageMapper<T = Node> {
     return this.coverageMapData;
   }
 
+  /** Else is taken whenever the consequent is not, even when the consequent is ignored */
+  #getElseCount(node: IfStatement) {
+    const count = getCount(
+      {
+        startOffset: node.start + this.wrapperLength,
+        endOffset: node.end + this.wrapperLength,
+      },
+      this.ranges,
+    );
+
+    return count - this.#getBranchCount(node.consequent);
+  }
+
   #getBranchCount(branch: Node) {
-    const bias = branch.type === "BlockStatement" ? 1 : 0;
+    // Skip the braces of block statements. Synthetic blocks of unbraced statements have none.
+    const bias = branch.type === "BlockStatement" && !isSyntheticBlock(branch) ? 1 : 0;
 
     return getCount(
       {
@@ -279,4 +299,13 @@ export class CoverageMapper<T = Node> {
 
     return scope;
   }
+}
+
+function isEmptyArm(node: Node) {
+  return (
+    node.type === "EmptyStatement" ||
+    (node.type === "BlockStatement" &&
+      isSyntheticBlock(node) &&
+      node.body[0]?.type === "EmptyStatement")
+  );
 }

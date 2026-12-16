@@ -241,6 +241,7 @@ export function getWalker() {
                 start: node.consequent.start,
                 end: node.consequent.end,
               } satisfies BlockStatement;
+              syntheticBlocks.add(node.consequent);
             }
 
             if (node.alternate && node.alternate.type !== "BlockStatement") {
@@ -250,6 +251,7 @@ export function getWalker() {
                 start: node.alternate.start,
                 end: node.alternate.end,
               } satisfies BlockStatement;
+              syntheticBlocks.add(node.alternate);
             }
 
             if (hint === "if") {
@@ -371,6 +373,13 @@ export function getWalker() {
 }
 
 const skippedNodes = new WeakSet<Node | BabelNode>();
+
+/** Block statements created around unbraced `if` arms. They have no braces in the source code. */
+const syntheticBlocks = new WeakSet<Node>();
+
+export function isSyntheticBlock(node: Node) {
+  return syntheticBlocks.has(node);
+}
 
 export function getFunctionName(node: Node | BabelNode) {
   if (node.type === "Identifier") {
