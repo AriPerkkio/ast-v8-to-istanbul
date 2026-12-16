@@ -145,4 +145,14 @@ function run(a) {
       { type: "if", line: 3, locations: 1 },
     ]);
   });
+
+  baseTest("ignore next before parenthesized operand of logical expression", async () => {
+    const branches = await getBranchMap(`\
+function run(a, b, c) {
+  return a || /* istanbul ignore next */ (b && c);
+}
+`);
+
+    expect(branches).toStrictEqual([{ type: "binary-expr", line: 2, locations: 1 }]);
+  });
 });

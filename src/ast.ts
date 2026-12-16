@@ -359,8 +359,11 @@ export function getWalker() {
     });
 
     function getIgnoreHint(node: Node) {
-      for (const hint of ignoreHints) {
-        if (hint.loc.end === node.start) {
+      // Nearest hint wins when multiple hints precede the node
+      for (let i = ignoreHints.length - 1; i >= 0; i--) {
+        const hint = ignoreHints[i];
+
+        if (hint.loc.end <= node.start && node.start <= hint.loc.reach) {
           return hint.type;
         }
       }

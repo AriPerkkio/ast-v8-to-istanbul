@@ -30,8 +30,8 @@ next --
   `;
 
     expect(getIgnoreHints(code)).toStrictEqual([
-      { loc: { start: 0, end: 47 }, type: "next" },
-      { loc: { start: 150, end: 199 }, type: "next" },
+      { loc: { start: 0, end: 47, reach: 47 }, type: "next" },
+      { loc: { start: 150, end: 199, reach: 199 }, type: "next" },
     ]);
   });
 
@@ -42,7 +42,9 @@ export function hello() {
   return "Hello /* looks like comment but isn't */"
 }`;
 
-    expect(getIgnoreHints(code)).toStrictEqual([{ loc: { start: 0, end: 44 }, type: "next" }]);
+    expect(getIgnoreHints(code)).toStrictEqual([
+      { loc: { start: 0, end: 44, reach: 44 }, type: "next" },
+    ]);
   });
 
   test("ignore if comment", () => {
@@ -53,7 +55,9 @@ if(window) {
 }
 `;
 
-    expect(getIgnoreHints(code)).toStrictEqual([{ loc: { start: 0, end: 42 }, type: "if" }]);
+    expect(getIgnoreHints(code)).toStrictEqual([
+      { loc: { start: 0, end: 42, reach: 42 }, type: "if" },
+    ]);
   });
 
   test("ignore else comment", () => {
@@ -64,7 +68,9 @@ if(window) {
 }
 `;
 
-    expect(getIgnoreHints(code)).toStrictEqual([{ loc: { start: 0, end: 44 }, type: "else" }]);
+    expect(getIgnoreHints(code)).toStrictEqual([
+      { loc: { start: 0, end: 44, reach: 44 }, type: "else" },
+    ]);
   });
 
   test("ignore file comment", () => {
@@ -77,7 +83,20 @@ if(window) {
     // ignore this comment
     `;
 
-    expect(getIgnoreHints(code)).toStrictEqual([{ loc: { end: 0, start: 0 }, type: "file" }]);
+    expect(getIgnoreHints(code)).toStrictEqual([
+      { loc: { start: 0, end: 0, reach: 0 }, type: "file" },
+    ]);
+  });
+
+  test("ignore next reaches over parenthesis and comments", () => {
+    const code = `a || /* ${tool} ignore next */ ( /* other */ (b && c));`;
+
+    expect(getIgnoreHints(code)).toStrictEqual([
+      {
+        loc: { start: code.indexOf("/*"), end: code.indexOf("( /*"), reach: code.indexOf("b &&") },
+        type: "next",
+      },
+    ]);
   });
 
   test("ignore start and stop", () => {

@@ -2,7 +2,14 @@ import jsTokens from "js-tokens";
 
 export interface IgnoreHint {
   type: "if" | "else" | "next" | "file";
-  loc: { start: number; end: number };
+  /**
+   * - `start`: start of the comment
+   * - `end`: start of the next token after the comment, ignoring whitespace
+   * - `reach`: start of the next token after the comment, ignoring whitespace, comments and `(`
+   *
+   * Hint applies to nodes starting between `end` and `reach`, like Istanbul's `hintFor`
+   */
+  loc: { start: number; end: number; reach: number };
 }
 
 const IGNORE_PATTERN =
@@ -32,7 +39,25 @@ export function getIgnoreHints(code: string): IgnoreHint[] {
   let current = 0;
   let previousTokenWasIgnoreHint = false;
 
+  // Hints whose reach extends over following comments and opening parenthesis
+  const pending: IgnoreHint[] = [];
+
   for (const token of tokens) {
+    const isComment = token.type === "SingleLineComment" || token.type === "MultiLineComment";
+
+    if (
+      pending.length > 0 &&
+      !isComment &&
+      token.type !== "WhiteSpace" &&
+      token.type !== "LineTerminatorSequence" &&
+      !(token.type === "Punctuator" && token.value === "(")
+    ) {
+      for (const hint of pending) {
+        hint.loc.reach = current;
+      }
+      pending.length = 0;
+    }
+
     if (
       previousTokenWasIgnoreHint &&
       token.type !== "WhiteSpace" &&
@@ -48,8 +73,9 @@ export function getIgnoreHints(code: string): IgnoreHint[] {
       previousTokenWasIgnoreHint = false;
     }
 
-    if (token.type === "SingleLineComment" || token.type === "MultiLineComment") {
-      const loc = { start: current, end: current + token.value.length };
+    if (isComment) {
+      const end = current + token.value.length;
+      const loc = { start: current, end, reach: end };
       const comment = token.value
         // Start of multiline comment
         .replace(/^\/\*\*/, "")
@@ -64,11 +90,13 @@ export function getIgnoreHints(code: string): IgnoreHint[] {
       const type = groups?.[1];
 
       if (type === "file") {
-        return [{ type: "file", loc: { start: 0, end: 0 } }];
+        return [{ type: "file", loc: { start: 0, end: 0, reach: 0 } }];
       }
 
       if (type === "if" || type === "else" || type === "next") {
-        ignoreHints.push({ type, loc });
+        const hint: IgnoreHint = { type, loc };
+        ignoreHints.push(hint);
+        pending.push(hint);
         previousTokenWasIgnoreHint = true;
       }
     }
