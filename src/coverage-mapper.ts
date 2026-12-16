@@ -1,9 +1,9 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TraceMap } from "@jridgewell/trace-mapping";
-import { type Node } from "estree";
+import { type IfStatement, type Node } from "estree";
 
-import { type FunctionNodes, getFunctionName, type getWalker } from "./ast";
+import { type FunctionNodes, getFunctionName, type getWalker, isSyntheticBlock } from "./ast";
 import {
   addBranch,
   addFunction,
@@ -25,6 +25,7 @@ export class CoverageMapper<T = Node> {
     private ranges: Normalized,
     private wrapperLength: number,
     private directory: string,
+    private hasSourceMap: boolean,
     private onIgnoreNode: ReturnType<typeof getWalker>["onIgnore"],
     private ignoreNode?: Options<T>["ignoreNode"],
     private ignoreSourceCode?: Options<T>["ignoreSourceCode"],
@@ -37,11 +38,11 @@ export class CoverageMapper<T = Node> {
     const filename = fileURLToPath(options.coverage.url);
     const directory = dirname(filename);
 
-    const map = new TraceMap(
+    const sourceMap =
       (options.sourceMap as typeof options.sourceMap & { version: 3 }) ||
-        (await getInlineSourceMap(filename, options.code)) ||
-        createEmptySourceMap(filename, options.code),
-    );
+      (await getInlineSourceMap(filename, options.code));
+
+    const map = new TraceMap(sourceMap || createEmptySourceMap(filename, options.code));
 
     return new CoverageMapper<T>(
       new Locator(options.code, map, directory),
@@ -49,6 +50,7 @@ export class CoverageMapper<T = Node> {
       normalize(options.coverage),
       options.wrapperLength || 0,
       directory,
+      Boolean(sourceMap),
       onIgnoreNode,
       options.ignoreNode,
       options.ignoreSourceCode,
@@ -165,15 +167,18 @@ export class CoverageMapper<T = Node> {
           end: { line: undefined, column: undefined },
         });
 
-        const count = getCount(
-          {
-            startOffset: node.start + this.wrapperLength,
-            endOffset: node.end + this.wrapperLength,
-          },
-          this.ranges,
-        );
-        const previous = covered.at(-1) || 0;
-        covered.push(count - previous);
+        if (node.type === "IfStatement") {
+          covered.push(this.#getElseCount(node));
+        } else {
+          const count = getCount(
+            {
+              startOffset: node.start + this.wrapperLength,
+              endOffset: node.end + this.wrapperLength,
+            },
+            this.ranges,
+          );
+          covered.push(count - (covered.at(-1) || 0));
+        }
 
         continue;
       }
@@ -183,26 +188,29 @@ export class CoverageMapper<T = Node> {
         locations.push(location);
       }
 
-      const bias = branch.type === "BlockStatement" ? 1 : 0;
+      // V8 has no counter for empty `else ;`. Its offset falls in the range of the preceding code.
+      if (node.type === "IfStatement" && branch === node.alternate && isEmptyArm(branch)) {
+        covered.push(this.#getElseCount(node));
+        continue;
+      }
 
-      covered.push(
-        getCount(
-          {
-            startOffset: branch.start + bias + this.wrapperLength,
-            endOffset: branch.end - bias + this.wrapperLength,
-          },
-          this.ranges,
-        ),
-      );
+      covered.push(this.#getBranchCount(branch));
     }
 
-    if (type === "if") {
+    // Istanbul uses the whole if-statement as location of the consequent. Not when it's ignored.
+    if (type === "if" && node.type === "IfStatement" && branches[0] === node.consequent) {
       if (locations.length > 0) {
         locations[0] = loc;
       }
     }
 
     if (locations.length === 0) {
+      return;
+    }
+
+    // Istanbul's source map remapping keeps implicit else only when it follows a mapped location.
+    // When consequent is ignored, implicit else is the only location and the branch is dropped.
+    if (this.hasSourceMap && locations.every((location) => location.start.line === undefined)) {
       return;
     }
 
@@ -235,6 +243,32 @@ export class CoverageMapper<T = Node> {
     return this.coverageMapData;
   }
 
+  /** Else is taken whenever the consequent is not, even when the consequent is ignored */
+  #getElseCount(node: IfStatement) {
+    const count = getCount(
+      {
+        startOffset: node.start + this.wrapperLength,
+        endOffset: node.end + this.wrapperLength,
+      },
+      this.ranges,
+    );
+
+    return count - this.#getBranchCount(node.consequent);
+  }
+
+  #getBranchCount(branch: Node) {
+    // Skip the braces of block statements. Synthetic blocks of unbraced statements have none.
+    const bias = branch.type === "BlockStatement" && !isSyntheticBlock(branch) ? 1 : 0;
+
+    return getCount(
+      {
+        startOffset: branch.start + bias + this.wrapperLength,
+        endOffset: branch.end - bias + this.wrapperLength,
+      },
+      this.ranges,
+    );
+  }
+
   #getSourceFilename(position: {
     start: { filename: string | null };
     end: { filename: string | null };
@@ -265,4 +299,13 @@ export class CoverageMapper<T = Node> {
 
     return scope;
   }
+}
+
+function isEmptyArm(node: Node) {
+  return (
+    node.type === "EmptyStatement" ||
+    (node.type === "BlockStatement" &&
+      isSyntheticBlock(node) &&
+      node.body[0]?.type === "EmptyStatement")
+  );
 }

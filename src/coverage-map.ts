@@ -146,7 +146,8 @@ export function addBranch(options: {
   const fileCoverage = options.coverageMapData[options.filename];
   const meta = (fileCoverage as FileCoverageDataWithMeta).meta;
 
-  const key = ["b", ...options.locations.map(cacheKey)].join(":");
+  // Branch location is needed when all locations are implicit else, e.g. "ignore if" without else
+  const key = ["b", cacheKey(options.loc), ...options.locations.map(cacheKey)].join(":");
   let index = meta.seen[key];
 
   if (index == null) {

@@ -241,6 +241,7 @@ export function getWalker() {
                 start: node.consequent.start,
                 end: node.consequent.end,
               } satisfies BlockStatement;
+              syntheticBlocks.add(node.consequent);
             }
 
             if (node.alternate && node.alternate.type !== "BlockStatement") {
@@ -250,6 +251,7 @@ export function getWalker() {
                 start: node.alternate.start,
                 end: node.alternate.end,
               } satisfies BlockStatement;
+              syntheticBlocks.add(node.alternate);
             }
 
             if (hint === "if") {
@@ -258,9 +260,12 @@ export function getWalker() {
               branches.push(node.consequent);
             }
 
-            if (hint === "else" && node.alternate) {
-              setSkipped(node.alternate);
-            } else if (hint !== "if" && hint !== "else") {
+            if (hint === "else") {
+              if (node.alternate) {
+                setSkipped(node.alternate);
+              }
+            } else {
+              // Implicit else is reported as "null" branch
               branches.push(node.alternate);
             }
 
@@ -313,12 +318,18 @@ export function getWalker() {
 
               if (child.type === "LogicalExpression") {
                 setSkipped(child);
-
-                if (getIgnoreHint(child) !== "next") {
-                  visit(child.left);
-                  return visit(child.right);
-                }
               }
+
+              // Ignored leaves, and nested logical expressions, are left out of the branch
+              if (getIgnoreHint(child) === "next") {
+                return;
+              }
+
+              if (child.type === "LogicalExpression") {
+                visit(child.left);
+                return visit(child.right);
+              }
+
               branches.push(child);
             }
 
@@ -348,8 +359,11 @@ export function getWalker() {
     });
 
     function getIgnoreHint(node: Node) {
-      for (const hint of ignoreHints) {
-        if (hint.loc.end === node.start) {
+      // Nearest hint wins when multiple hints precede the node
+      for (let i = ignoreHints.length - 1; i >= 0; i--) {
+        const hint = ignoreHints[i];
+
+        if (hint.loc.end <= node.start && node.start <= hint.loc.reach) {
           return hint.type;
         }
       }
@@ -362,6 +376,13 @@ export function getWalker() {
 }
 
 const skippedNodes = new WeakSet<Node | BabelNode>();
+
+/** Block statements created around unbraced `if` arms. They have no braces in the source code. */
+const syntheticBlocks = new WeakSet<Node>();
+
+export function isSyntheticBlock(node: Node) {
+  return syntheticBlocks.has(node);
+}
 
 export function getFunctionName(node: Node | BabelNode) {
   if (node.type === "Identifier") {

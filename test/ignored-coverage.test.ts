@@ -1,6 +1,8 @@
-import { describe, expect, vi } from "vitest";
+import { createCoverageMap } from "@vitest/istanbul-lib-coverage";
+import { describe, expect, test as baseTest, vi } from "vitest";
 
-import { assertCoverage, test } from "./utils";
+import convert from "../src/index";
+import { assertCoverage, parse, test } from "./utils";
 
 vi.mock(import("node:os"), async (importOg) => ({
   ...(await importOg()),
@@ -108,5 +110,49 @@ describe("class methods", () => {
     `);
 
     assertCoverage(actual, expected);
+  });
+});
+
+describe("ignore hints without source maps", () => {
+  async function getBranchMap(code: string) {
+    const data = await convert({
+      code,
+      ast: parse(code),
+      coverage: { functions: [], url: import.meta.url },
+      sourceMap: undefined,
+    });
+
+    const coverageMap = createCoverageMap(data);
+    const fileCoverage = coverageMap.fileCoverageFor(coverageMap.files()[0]);
+
+    return Object.values(fileCoverage.branchMap).map((branch) => ({
+      type: branch.type,
+      line: branch.loc.start.line,
+      locations: branch.locations.length,
+    }));
+  }
+
+  baseTest("ignored if-consequents without else are separate branches", async () => {
+    const branches = await getBranchMap(`\
+function run(a) {
+  /* istanbul ignore if */ if (a) a++;
+  /* istanbul ignore if */ if (!a) a++;
+}
+`);
+
+    expect(branches).toStrictEqual([
+      { type: "if", line: 2, locations: 1 },
+      { type: "if", line: 3, locations: 1 },
+    ]);
+  });
+
+  baseTest("ignore next before parenthesized operand of logical expression", async () => {
+    const branches = await getBranchMap(`\
+function run(a, b, c) {
+  return a || /* istanbul ignore next */ (b && c);
+}
+`);
+
+    expect(branches).toStrictEqual([{ type: "binary-expr", line: 2, locations: 1 }]);
   });
 });
