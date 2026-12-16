@@ -29,6 +29,7 @@ type TestCase = {
   }[];
   instrumentOpts?: {
     ignoreClassMethods?: string[];
+    reportOptionalChain?: boolean;
   };
 };
 
@@ -106,6 +107,7 @@ describe.each(suites)("$suite", async ({ suite, tests }) => {
         coverage,
         ast: parse(t.code),
         ignoreClassMethods: t.instrumentOpts?.ignoreClassMethods,
+        reportOptionalChain: t.instrumentOpts?.reportOptionalChain,
       });
 
       if (out !== undefined) {

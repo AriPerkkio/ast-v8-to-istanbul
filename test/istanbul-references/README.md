@@ -1,5 +1,7 @@
 These are test cases from https://github.com/istanbuljs/istanbuljs/tree/istanbul-lib-instrument-v6.0.3/packages/istanbul-lib-instrument/test/specs
 
+Except `optional-chain.yaml`, whose expected coverage is generated with `@vitest/istanbul-lib-instrument` and its `reportOptionalChain` option.
+
 Licenced to:
 
 Copyright 2012-2015 Yahoo! Inc.
