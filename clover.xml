@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<coverage generated="1797413692334" clover="3.2.0">
-  <project timestamp="1797413692334" name="All files">
+<coverage generated="1797849554475" clover="3.2.0">
+  <project timestamp="1797849554475" name="All files">
     <metrics statements="549" coveredstatements="538" conditionals="407" coveredconditionals="377" methods="84" coveredmethods="83" elements="1040" coveredelements="998" complexity="0" loc="549" ncloc="549" packages="1" files="8" classes="8"/>
     <file name="ast.ts" path="/home/runner/work/ast-v8-to-istanbul/ast-v8-to-istanbul/src/ast.ts">
       <metrics statements="114" coveredstatements="113" conditionals="104" coveredconditionals="103" methods="12" coveredmethods="12"/>
