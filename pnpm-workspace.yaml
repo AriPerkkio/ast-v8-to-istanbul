@@ -14,3 +14,7 @@ minimumReleaseAgeExclude:
 
 overrides:
   "@vitest/coverage-v8>ast-v8-to-istanbul": ./
+
+# TODO: remove once `@vitest/istanbul-*` preview builds are replaced with a release.
+# The pkg.pr.new packages depend on each other via URLs.
+blockExoticSubdeps: false
