@@ -200,6 +200,11 @@ export default async function convert<T = Node, Program = T & { type: "Program" 
     onAssignmentPattern(node) {
       mapper.onBranch("default-arg", node, [node.right]);
     },
+    onOptionalChain(node, links) {
+      if (options.reportOptionalChain) {
+        mapper.onOptionalChain(node as Node, links);
+      }
+    },
   });
 
   return mapper.generate();

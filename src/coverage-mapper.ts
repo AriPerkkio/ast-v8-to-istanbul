@@ -3,12 +3,19 @@ import { fileURLToPath } from "node:url";
 import { TraceMap } from "@jridgewell/trace-mapping";
 import { type IfStatement, type Node } from "estree";
 
-import { type FunctionNodes, getFunctionName, type getWalker, isSyntheticBlock } from "./ast";
+import type { BranchType } from "@vitest/istanbul-lib-coverage";
+
+import {
+  type FunctionNodes,
+  getFunctionName,
+  type getWalker,
+  isSyntheticBlock,
+  type OptionalLink,
+} from "./ast";
 import {
   addBranch,
   addFunction,
   addStatement,
-  type Branch,
   type CoverageMapData,
   createCoverageMapData,
 } from "./coverage-map";
@@ -20,6 +27,7 @@ type Normalized = ReturnType<typeof normalize>;
 
 export class CoverageMapper<T = Node> {
   private constructor(
+    private code: string,
     private locator: Locator,
     private coverageMapData: CoverageMapData,
     private ranges: Normalized,
@@ -45,6 +53,7 @@ export class CoverageMapper<T = Node> {
     const map = new TraceMap(sourceMap || createEmptySourceMap(filename, options.code));
 
     return new CoverageMapper<T>(
+      options.code,
       new Locator(options.code, map, directory),
       createCoverageMapData(filename, map),
       normalize(options.coverage),
@@ -149,7 +158,11 @@ export class CoverageMapper<T = Node> {
     });
   }
 
-  onBranch(type: Branch, node: Node, branches: (Node | null | undefined)[]) {
+  onBranch(
+    type: Exclude<BranchType, "optional-chain">,
+    node: Node,
+    branches: (Node | null | undefined)[],
+  ) {
     if (this.#onIgnore(node, "branch")) {
       return;
     }
@@ -214,18 +227,8 @@ export class CoverageMapper<T = Node> {
       return;
     }
 
-    if (this.ignoreSourceCode) {
-      const sources = this.locator.getSourceLines(loc, this.#getSourceFilename(loc));
-
-      if (
-        sources != null &&
-        this.ignoreSourceCode(sources, "branch", {
-          start: { line: loc.start.line, column: loc.start.column },
-          end: { line: loc.end.line, column: loc.end.column },
-        })
-      ) {
-        return;
-      }
+    if (this.#isBranchSourceIgnored(loc)) {
+      return;
     }
 
     addBranch({
@@ -236,6 +239,86 @@ export class CoverageMapper<T = Node> {
       covered,
       filename: this.#getSourceFilename(loc),
     });
+  }
+
+  /**
+   * Adds an `optional-chain` branch for each optional link of the chain, e.g. `?.b` and `?.c` of `a?.b?.c`.
+   * The paths of a branch are the continuation of the chain at the link, e.g. `?.b`, and its short-circuit, the `?.` token.
+   * V8 counts the continuation of each link as a block. The short-circuit of a link is the rest of the evaluations of the chain,
+   * including the ones short-circuited by earlier links of the chain.
+   */
+  onOptionalChain(node: Node, links: OptionalLink[]) {
+    if (this.#onIgnore(node, "branch")) {
+      return;
+    }
+
+    const innermost = links.at(-1);
+    if (!innermost) return;
+
+    let chainCount = this.#getCount(node.start);
+
+    // The chain starts at a function or a class, e.g. `function() {}?.call`, whose count is the count of its calls.
+    // These are never nullish, so the innermost link always continues.
+    if (isFunctionOrClass(getTested(innermost))) {
+      const operator = findOptionalOperator(this.code, getTested(innermost).end);
+      if (operator !== null) {
+        chainCount = this.#getCount(operator);
+      }
+    }
+
+    for (const link of links) {
+      const operator = findOptionalOperator(this.code, getTested(link).end);
+      if (operator === null) continue;
+
+      const loc = this.locator.getLoc(link);
+      if (loc === null) continue;
+
+      const continuation = this.locator.getLoc({ start: operator, end: link.end });
+      if (continuation === null) continue;
+
+      const shortCircuit = this.locator.getLoc({ start: operator, end: operator + 2 });
+      if (shortCircuit === null) continue;
+
+      if (this.#isBranchSourceIgnored(loc)) {
+        continue;
+      }
+
+      const continued = this.#getCount(operator);
+
+      addBranch({
+        coverageMapData: this.coverageMapData,
+        loc,
+        locations: [continuation, shortCircuit],
+        type: "optional-chain",
+        covered: [continued, Math.max(0, chainCount - continued)],
+        filename: this.#getSourceFilename(loc),
+      });
+    }
+  }
+
+  #getCount(offset: number) {
+    return getCount(
+      { startOffset: offset + this.wrapperLength, endOffset: offset + this.wrapperLength },
+      this.ranges,
+    );
+  }
+
+  #isBranchSourceIgnored(loc: NonNullable<ReturnType<Locator["getLoc"]>>) {
+    if (!this.ignoreSourceCode) {
+      return false;
+    }
+
+    const sources = this.locator.getSourceLines(loc, this.#getSourceFilename(loc));
+
+    return (
+      sources != null &&
+      Boolean(
+        this.ignoreSourceCode(sources, "branch", {
+          start: { line: loc.start.line, column: loc.start.column },
+          end: { line: loc.end.line, column: loc.end.column },
+        }),
+      )
+    );
   }
 
   generate(): CoverageMapData {
@@ -308,4 +391,44 @@ function isEmptyArm(node: Node) {
       isSyntheticBlock(node) &&
       node.body[0]?.type === "EmptyStatement")
   );
+}
+
+/** The value that an optional link tests for nullish, e.g. `a` of `a?.b` */
+function getTested(link: OptionalLink): Node {
+  return "callee" in link ? (link.callee as Node) : (link.object as Node);
+}
+
+function isFunctionOrClass(node: Node) {
+  return (
+    node.type === "FunctionExpression" ||
+    node.type === "ArrowFunctionExpression" ||
+    node.type === "ClassExpression"
+  );
+}
+
+/**
+ * Offset of the `?.` token that follows the tested value of a link, e.g. `a` in `a /* comment *\/ ?.b`.
+ * Skips whitespace, comments and closing parentheses of the tested value, as some ASTs exclude them, e.g. `(a)?.b`.
+ */
+function findOptionalOperator(code: string, offset: number): number | null {
+  let index = offset;
+
+  while (index < code.length) {
+    const char = code[index];
+
+    if (char === ")" || /\s/.test(char)) {
+      index++;
+    } else if (code.startsWith("//", index)) {
+      const end = code.indexOf("\n", index);
+      index = end === -1 ? code.length : end;
+    } else if (code.startsWith("/*", index)) {
+      const end = code.indexOf("*/", index + 2);
+      if (end === -1) return null;
+      index = end + 2;
+    } else {
+      break;
+    }
+  }
+
+  return code.startsWith("?.", index) ? index : null;
 }

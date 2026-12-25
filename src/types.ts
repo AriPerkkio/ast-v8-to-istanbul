@@ -21,6 +21,12 @@ export interface Options<T = Node, Program = T & { type: "Program" }> {
   /** Class method names to ignore for coverage, identical to https://github.com/istanbuljs/nyc?tab=readme-ov-file#ignoring-methods */
   ignoreClassMethods?: string[];
 
+  /**
+   * Report each optional link of optional chains, e.g. `?.b` in `a?.b`, as an `optional-chain` branch,
+   * identical to `istanbul-lib-instrument`'s `reportOptionalChain` option. Defaults to `false`.
+   */
+  reportOptionalChain?: boolean;
+
   /** Filter to ignore code based on AST nodes */
   ignoreNode?: (
     node: T,

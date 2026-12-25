@@ -6,7 +6,7 @@
 > - Speed of V8 coverage 🏎
 > - Accuracy of Istanbul coverage 🔍
 
-[Ignoring code](#ignoring-code) | [Source maps](#source-maps) | [Istanbul Compatibility](#istanbul-compatibility) | [Limitations](#limitations)
+[Optional chains](#optional-chains) | [Ignoring code](#ignoring-code) | [Source maps](#source-maps) | [Istanbul Compatibility](#istanbul-compatibility) | [Limitations](#limitations)
 
 ---
 
@@ -61,8 +61,27 @@ const data: CoverageMapData = await convert({
     mappings: ";AAAO,SAAS,...",
     names: [],
   },
+
+  // Report optional chains as branches, see "Optional chains" below. Defaults to `false`.
+  reportOptionalChain: false,
 });
 ```
+
+## Optional chains
+
+With `reportOptionalChain: true`, each optional link of an optional chain, e.g. `?.b`, `?.[key]` or `?.(args)`, is reported as an `optional-chain` branch with two paths: the chain continues at the link, or it is short-circuited.
+The results are identical to the `reportOptionalChain` option of `istanbul-lib-instrument`. The option is disabled by default, as the branches are not reported by default by Istanbul either.
+
+```js
+function call(handler) {
+  handler?.(); // 1 continued, 1 short-circuited
+}
+
+call(() => {});
+call(undefined);
+```
+
+The short-circuit of a link also counts the evaluations short-circuited by earlier links of the chain, e.g. in `a?.b?.c` both links are short-circuited when `a` is nullish.
 
 ## Ignoring code
 
@@ -241,6 +260,8 @@ The way how V8 reports runtime coverage has some limitations when compared to pr
 
 - Unable to detect uncovered `AssignmentPattern`'s if line is otherwise covered
   - https://github.com/nodejs/node/issues/57435
+
+- Optional chains that throw before reaching the `?.` of a link, e.g. `fn()?.b` with throwing `fn`, are counted as short-circuited at that link, as V8 does not report where the evaluation stopped. Istanbul does not count them.
 
 - Unable to detect uncovered parts when block execution stops due to function throwing:
   - ```js

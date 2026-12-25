@@ -1,0 +1,187 @@
+---
+name: member
+code: |
+  var x = args[0]?.a;
+  output = x;
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues
+    args: [{a: 1}]
+    out: 1
+    lines: {'1': 1, '2': 1}
+    branches: {'0': [1, 0]}
+    functions: {}
+    statements: {'0': 1, '1': 1}
+
+  - name: short-circuits
+    args: [null]
+    lines: {'1': 1, '2': 1}
+    branches: {'0': [0, 1]}
+    functions: {}
+    statements: {'0': 1, '1': 1}
+
+---
+name: computed member
+code: |
+  output = args[0]?.[args[1]];
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues
+    args: [{a: 1}, "a"]
+    out: 1
+    lines: {'1': 1}
+    branches: {'0': [1, 0]}
+    functions: {}
+    statements: {'0': 1}
+
+  - name: short-circuits
+    args: [null, "a"]
+    lines: {'1': 1}
+    branches: {'0': [0, 1]}
+    functions: {}
+    statements: {'0': 1}
+
+---
+name: call
+code: |
+  var fn = args[0] ? function (value) { return value; } : null;
+  output = fn?.(1);
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues
+    args: [true]
+    out: 1
+    lines: {'1': 1, '2': 1}
+    branches: {'0': [1, 0], '1': [1, 0]}
+    functions: {'0': 1}
+    statements: {'0': 1, '1': 1, '2': 1}
+
+  - name: short-circuits
+    args: [false]
+    lines: {'1': 1, '2': 1}
+    branches: {'0': [0, 1], '1': [0, 1]}
+    functions: {'0': 0}
+    statements: {'0': 1, '1': 0, '2': 1}
+
+---
+name: method call
+code: |
+  var object = { method: args[0] ? function () { return 1; } : undefined };
+  output = object.method?.();
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues
+    args: [true]
+    out: 1
+    lines: {'1': 1, '2': 1}
+    branches: {'0': [1, 0], '1': [1, 0]}
+    functions: {'0': 1}
+    statements: {'0': 1, '1': 1, '2': 1}
+
+  - name: short-circuits
+    args: [false]
+    lines: {'1': 1, '2': 1}
+    branches: {'0': [0, 1], '1': [0, 1]}
+    functions: {'0': 0}
+    statements: {'0': 1, '1': 0, '2': 1}
+
+---
+name: super method call
+code: |
+  class Base {
+    method() {
+      return 1;
+    }
+  }
+  class Child extends Base {
+    run() {
+      return super.method?.();
+    }
+  }
+  output = new Child().run();
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues
+    args: []
+    out: 1
+    lines: {'3': 1, '8': 1, '11': 1}
+    branches: {'0': [1, 0]}
+    functions: {'0': 1, '1': 1}
+    statements: {'0': 1, '1': 1, '2': 1}
+
+---
+name: multiple links
+code: |
+  output = args[0]?.b.c?.d;
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues at both links
+    args: [{b: {c: {d: 1}}}]
+    out: 1
+    lines: {'1': 1}
+    branches: {'0': [1, 0], '1': [1, 0]}
+    functions: {}
+    statements: {'0': 1}
+
+  - name: short-circuits at second link
+    args: [{b: {c: null}}]
+    lines: {'1': 1}
+    branches: {'0': [0, 1], '1': [1, 0]}
+    functions: {}
+    statements: {'0': 1}
+
+  - name: short-circuits at first link
+    args: [null]
+    lines: {'1': 1}
+    branches: {'0': [0, 1], '1': [0, 1]}
+    functions: {}
+    statements: {'0': 1}
+
+---
+name: nested chains
+code: |
+  output = args[0]?.[args[1]?.key];
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: continues
+    args: [{a: 1}, {key: "a"}]
+    out: 1
+    lines: {'1': 1}
+    branches: {'0': [1, 0], '1': [1, 0]}
+    functions: {}
+    statements: {'0': 1}
+
+  - name: short-circuits outer chain
+    args: [null, {key: "a"}]
+    lines: {'1': 1}
+    branches: {'0': [0, 1], '1': [0, 0]}
+    functions: {}
+    statements: {'0': 1}
+
+  - name: short-circuits inner chain
+    args: [{}, null]
+    lines: {'1': 1}
+    branches: {'0': [1, 0], '1': [0, 1]}
+    functions: {}
+    statements: {'0': 1}
+
+---
+name: ignore next
+code: |
+  output = /* istanbul ignore next */ args[0]?.a;
+instrumentOpts:
+  reportOptionalChain: true
+tests:
+  - name: is not reported
+    args: [null]
+    lines: {'1': 1}
+    branches: {}
+    functions: {}
+    statements: {'0': 1}

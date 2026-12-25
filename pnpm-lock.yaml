@@ -204,17 +204,17 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
       '@vitest/istanbul-lib-coverage':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: https://pkg.pr.new/@vitest/istanbul-lib-coverage@72eb934
+        version: https://pkg.pr.new/@vitest/istanbul-lib-coverage@72eb934
       '@vitest/istanbul-lib-instrument':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: https://pkg.pr.new/@vitest/istanbul-lib-instrument@72eb934
+        version: https://pkg.pr.new/@vitest/istanbul-lib-instrument@72eb934
       '@vitest/istanbul-lib-report':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: https://pkg.pr.new/@vitest/istanbul-lib-report@72eb934
+        version: https://pkg.pr.new/@vitest/istanbul-lib-report@72eb934
       '@vitest/istanbul-lib-source-maps':
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: https://pkg.pr.new/@vitest/istanbul-lib-source-maps@72eb934
+        version: https://pkg.pr.new/@vitest/istanbul-lib-source-maps@72eb934
       acorn:
         specifier: ^8.19.2
         version: 8.19.2
@@ -1164,16 +1164,41 @@ packages:
     resolution: {integrity: sha512-EE9K4fKe9DNzEqtQfjZQrWssv8PbZvOPY4lPjmG9aBPiUfcqBzUTqvy1/hqX65x/cCa5o39tAHRw7BDfiWZz4w==}
     engines: {node: '>=22'}
 
+  '@vitest/istanbul-lib-coverage@https://pkg.pr.new/@vitest/istanbul-lib-coverage@72eb934':
+    resolution: {integrity: sha512-48ILDAkp0FkflylECN6uL3NdCU8TqIQ4zVnJiiR8EJro+9KMheiN27aEIRf+0Dmth6ORTEwaU9snh36Dd9upPg==, tarball: https://pkg.pr.new/@vitest/istanbul-lib-coverage@72eb934}
+    version: 2.2.0
+    engines: {node: '>=22'}
+
+  '@vitest/istanbul-lib-coverage@https://pkg.pr.new/vitest-dev/istanbuljs/@vitest/istanbul-lib-coverage@72eb934':
+    resolution: {integrity: sha512-48ILDAkp0FkflylECN6uL3NdCU8TqIQ4zVnJiiR8EJro+9KMheiN27aEIRf+0Dmth6ORTEwaU9snh36Dd9upPg==, tarball: https://pkg.pr.new/vitest-dev/istanbuljs/@vitest/istanbul-lib-coverage@72eb934}
+    version: 2.2.0
+    engines: {node: '>=22'}
+
   '@vitest/istanbul-lib-instrument@2.2.0':
     resolution: {integrity: sha512-k9M0eENZn8jJ3zzIiDCSR9qJiHo9AKRzpKy/czQ+62KYF3OWGtwabnniERI9uKLo3sOno00IzVpybmio3CAMzg==}
+    engines: {node: '>=22'}
+
+  '@vitest/istanbul-lib-instrument@https://pkg.pr.new/@vitest/istanbul-lib-instrument@72eb934':
+    resolution: {integrity: sha512-sIJDdIhl19YMye/Yz1WQq0xSGqgSvFPpvzl+9CfkNs2+uH0q78QuRzgSvsGiLFm00DQBM8LsQ+NcME+gGXw90A==, tarball: https://pkg.pr.new/@vitest/istanbul-lib-instrument@72eb934}
+    version: 2.2.0
     engines: {node: '>=22'}
 
   '@vitest/istanbul-lib-report@2.2.0':
     resolution: {integrity: sha512-NwsIDdBMdORDIaX8BXuc+k5aiPg54QKth1Wahsify29rggY1okDdHgAATw64LuzEFcDIBf74uQx1yB1xDeVbTQ==}
     engines: {node: '>=22'}
 
+  '@vitest/istanbul-lib-report@https://pkg.pr.new/@vitest/istanbul-lib-report@72eb934':
+    resolution: {integrity: sha512-A+J1oEgQzpfFjYW1GhkO8G/JoiEmCE9rgdL6UegC2Swx2JhQq7/+8IAwxJ4bmewfngAfluvkBM90JDNxTkIIcw==, tarball: https://pkg.pr.new/@vitest/istanbul-lib-report@72eb934}
+    version: 2.2.0
+    engines: {node: '>=22'}
+
   '@vitest/istanbul-lib-source-maps@2.2.0':
     resolution: {integrity: sha512-ZY4QSptrWXmEahlK8QHDUA6zkorJe7smRNZsF7zkCFVfP1K70D9xTXivnUv/mXLS+wzgwlFHWjU8jSAHPlIFvw==}
+    engines: {node: '>=22'}
+
+  '@vitest/istanbul-lib-source-maps@https://pkg.pr.new/@vitest/istanbul-lib-source-maps@72eb934':
+    resolution: {integrity: sha512-b8wtsIxvS6f2z2KpPeAes58OY3on9vRdeD2fobi0Aee9tBmDAHHcZmtLJAkc7HAtDq9g8pcrMjYDgMQfRLylpA==, tarball: https://pkg.pr.new/@vitest/istanbul-lib-source-maps@72eb934}
+    version: 2.2.0
     engines: {node: '>=22'}
 
   '@vitest/mocker@5.1.2':
@@ -2461,6 +2486,10 @@ snapshots:
 
   '@vitest/istanbul-lib-coverage@2.2.0': {}
 
+  '@vitest/istanbul-lib-coverage@https://pkg.pr.new/@vitest/istanbul-lib-coverage@72eb934': {}
+
+  '@vitest/istanbul-lib-coverage@https://pkg.pr.new/vitest-dev/istanbuljs/@vitest/istanbul-lib-coverage@72eb934': {}
+
   '@vitest/istanbul-lib-instrument@2.2.0':
     dependencies:
       '@istanbuljs/schema': 0.1.6
@@ -2470,14 +2499,33 @@ snapshots:
       magic-string: 1.5.1
       rolldown: 1.5.0
 
+  '@vitest/istanbul-lib-instrument@https://pkg.pr.new/@vitest/istanbul-lib-instrument@72eb934':
+    dependencies:
+      '@istanbuljs/schema': 0.1.6
+      '@jridgewell/remapping': 2.3.5
+      '@jridgewell/trace-mapping': 0.3.31
+      '@vitest/istanbul-lib-coverage': https://pkg.pr.new/vitest-dev/istanbuljs/@vitest/istanbul-lib-coverage@72eb934
+      magic-string: 1.5.1
+      rolldown: 1.5.1
+
   '@vitest/istanbul-lib-report@2.2.0':
     dependencies:
       '@vitest/istanbul-lib-coverage': 2.2.0
+
+  '@vitest/istanbul-lib-report@https://pkg.pr.new/@vitest/istanbul-lib-report@72eb934':
+    dependencies:
+      '@vitest/istanbul-lib-coverage': https://pkg.pr.new/vitest-dev/istanbuljs/@vitest/istanbul-lib-coverage@72eb934
 
   '@vitest/istanbul-lib-source-maps@2.2.0':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/istanbul-lib-coverage': 2.2.0
+      obug: 3.0.0
+
+  '@vitest/istanbul-lib-source-maps@https://pkg.pr.new/@vitest/istanbul-lib-source-maps@72eb934':
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      '@vitest/istanbul-lib-coverage': https://pkg.pr.new/vitest-dev/istanbuljs/@vitest/istanbul-lib-coverage@72eb934
       obug: 3.0.0
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@26.6.12)(esbuild@0.27.2)(yaml@2.9.1))':
